@@ -1,0 +1,255 @@
+[
+    {
+        "id": "f9450690730d124b",
+        "type": "tab",
+        "label": "Flow 4",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "355c843a59d8e236",
+        "type": "telegram receiver",
+        "z": "f9450690730d124b",
+        "name": "Telegram Receiver",
+        "bot": "b32f5c9f125b8437",
+        "saveDataDir": "",
+        "filterCommands": false,
+        "x": 150,
+        "y": 140,
+        "wires": [
+            [
+                "ed714941339db7f9"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "ed714941339db7f9",
+        "type": "http request",
+        "z": "f9450690730d124b",
+        "name": "Download Image",
+        "method": "GET",
+        "ret": "bin",
+        "url": "{{{payload.weblink}}}",
+        "x": 210,
+        "y": 280,
+        "wires": [
+            [
+                "761dd1e312201617"
+            ]
+        ]
+    },
+    {
+        "id": "761dd1e312201617",
+        "type": "function",
+        "z": "f9450690730d124b",
+        "name": "Set filename + metadata",
+        "func": "const ts = Date.now();\nconst base = `/home/hannahjoatheron/telegram_images/${ts}`;\n\nmsg.filename = `${base}.jpg`;\n\n// Extract chat ID reliably from several possible spots\nconst chatId =\n  msg.payload.chat?.id ||\n  msg.payload.chatId ||\n  msg.originalMessage?.chat?.id ||\n  \"unknown\";\n\nmsg.meta = {\n  chatId: chatId,\n  timestamp: msg.payload.date || Date.now()\n};\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 280,
+        "wires": [
+            [
+                "f03bc4b0f5e5f2b5"
+            ]
+        ]
+    },
+    {
+        "id": "f03bc4b0f5e5f2b5",
+        "type": "file",
+        "z": "f9450690730d124b",
+        "name": "Save Image",
+        "filename": "filename",
+        "filenameType": "msg",
+        "createDir": true,
+        "overwriteFile": "true",
+        "encoding": "none",
+        "x": 680,
+        "y": 280,
+        "wires": [
+            [
+                "4d7a875b584564ac"
+            ]
+        ]
+    },
+    {
+        "id": "4d7a875b584564ac",
+        "type": "function",
+        "z": "f9450690730d124b",
+        "name": "Build notify payload",
+        "func": "msg.headers = { \"Content-Type\": \"application/json\" };\nmsg.payload = {\n    filename: msg.filename,\n    meta: msg.meta\n};\nreturn msg;",
+        "outputs": 1,
+        "x": 340,
+        "y": 480,
+        "wires": [
+            [
+                "4b50b52c2334680f"
+            ]
+        ]
+    },
+    {
+        "id": "4b50b52c2334680f",
+        "type": "http request",
+        "z": "f9450690730d124b",
+        "name": "Notify Python Watcher",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://127.0.0.1:5001/notify",
+        "tls": "",
+        "persist": true,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": true,
+        "headers": [],
+        "x": 560,
+        "y": 480,
+        "wires": [
+            [
+                "fcb4a8b16fba25f0",
+                "2d9d99a281ab5f8f"
+            ]
+        ]
+    },
+    {
+        "id": "fcb4a8b16fba25f0",
+        "type": "function",
+        "z": "f9450690730d124b",
+        "name": "Format Prediction Message",
+        "func": "let chatId;\n\n// 1️⃣ Try multiple sources, in order of likelihood\nif (msg.payload.chatId) {\n    chatId = msg.payload.chatId;\n} else if (msg.meta && msg.meta.chatId) {\n    chatId = msg.meta.chatId;\n} else if (msg.originalMessage && msg.originalMessage.chat && msg.originalMessage.chat.id) {\n    chatId = msg.originalMessage.chat.id;\n}\n\n// 2️⃣ Fallback check\nif (!chatId) {\n    node.warn(\"⚠️ chatId missing, cannot send Telegram message\");\n    return null;\n}\n\n// 3️⃣ Build Telegram message\nif (msg.payload && msg.payload.status === \"ok\") {\n    const pred = msg.payload.prediction;\n    const conf = (msg.payload.confidence * 100).toFixed(1);\n    msg.payload = {\n        chatId: chatId,\n        type: \"message\",\n        content: `🍃 *Prediction:* ${pred}\\n📊 *Confidence:* ${conf}%`\n    };\n} else {\n    msg.payload = {\n        chatId: chatId,\n        type: \"message\",\n        content: \"⚠️ Sorry, I couldn’t process that image.\"\n    };\n}\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 820,
+        "y": 400,
+        "wires": [
+            [
+                "b38a27b77d984761",
+                "67f360453e3e95b4"
+            ]
+        ]
+    },
+    {
+        "id": "b38a27b77d984761",
+        "type": "telegram sender",
+        "z": "f9450690730d124b",
+        "name": "Send Telegram Message",
+        "bot": "b32f5c9f125b8437",
+        "outputs": 1,
+        "x": 1140,
+        "y": 400,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "67f360453e3e95b4",
+        "type": "debug",
+        "z": "f9450690730d124b",
+        "name": "Debug Output",
+        "active": true,
+        "tosidebar": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 1070,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "0901db98ba741296",
+        "type": "influxdb out",
+        "z": "f9450690730d124b",
+        "influxdb": "b3214fdebd5ee729",
+        "name": "",
+        "measurement": "",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "organisation",
+        "bucket": "bucket",
+        "x": 1000,
+        "y": 560,
+        "wires": []
+    },
+    {
+        "id": "2d9d99a281ab5f8f",
+        "type": "function",
+        "z": "f9450690730d124b",
+        "name": "Build Influx Point",
+        "func": "// Build a clean InfluxDB write for 1.x (msg.measurement, msg.tags, msg.fields)\n\nconst p = msg.payload || {};\nif (p.status !== \"ok\") {\n    node.warn(\"Skipping Influx write — not an OK prediction\");\n    return null;\n}\n\nconst userId = String(p.chatId || p.user_id || \"unknown\");   // force STRING\nconst confidencePct = Number((p.confidence * 100).toFixed(2)); // force NUMBER\n\nmsg.measurement = \"leafroll_predictions\";\n\nmsg.tags = {\n  user_id: userId,                 // TAG (string)\n  prediction: String(p.prediction) // TAG (string) optional but useful\n};\n\nmsg.fields = {\n  confidence: confidencePct,                     // NUMBER\n  filename: String(p.filename || \"unknown.jpg\"), // STRING\n  client_ts_ms: Number(p.timestamp || Date.now())// NUMBER (ms since epoch)\n};\n\n// optional: also keep readable time as a field (string)\nconst d = new Date(msg.fields.client_ts_ms);\nmsg.fields.client_time_iso = d.toISOString();\n\nreturn msg;\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 790,
+        "y": 560,
+        "wires": [
+            [
+                "0901db98ba741296"
+            ]
+        ]
+    },
+    {
+        "id": "b32f5c9f125b8437",
+        "type": "telegram bot",
+        "botname": "VineLeafrollDetector_bot",
+        "usernames": "",
+        "chatids": "",
+        "baseapiurl": "",
+        "testenvironment": false,
+        "updatemode": "polling",
+        "pollinterval": "300",
+        "usesocks": false,
+        "sockshost": "",
+        "socksport": "6667",
+        "socksusername": "anonymous",
+        "sockspassword": "",
+        "bothost": "",
+        "botpath": "",
+        "localbothost": "",
+        "localbotport": "8443",
+        "publicbotport": "8443",
+        "privatekey": "",
+        "certificate": "",
+        "useselfsignedcertificate": false,
+        "sslterminated": false,
+        "verboselogging": false
+    },
+    {
+        "id": "b3214fdebd5ee729",
+        "type": "influxdb",
+        "hostname": "127.0.0.1",
+        "port": 8086,
+        "protocol": "http",
+        "database": "iot_data",
+        "name": "InfluxDB",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "1.x",
+        "url": "http://localhost:8086",
+        "timeout": 10,
+        "rejectUnauthorized": true
+    },
+    {
+        "id": "33e95755e76bec15",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-telegrambot": "16.3.3",
+            "node-red-contrib-influxdb": "0.7.0"
+        }
+    }
+]
