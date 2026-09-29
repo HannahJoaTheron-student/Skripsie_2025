@@ -1,6 +1,6 @@
 # Development of a CNN-Based IoT Image Classification System for Automated Grapevine Leafroll Disease Detection
 
-**BEng Industrial Engineering Thesis**
+**BEng Industrial Engineering Thesis at Stellenbosch University**
 
 ---
 
